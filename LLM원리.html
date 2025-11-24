@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>인공지능은 어떻게 우리의 말을 알아들을까요? | NLP 시뮬레이터</title>
+    
+    <!-- 1. Tailwind CSS CDN 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. 2025년 대표 컬러(Apricot Crush 계열) 테마 설정 -->
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'brand': {
+                'light': '#FFF0E6', // 매우 밝은 살구색
+                'DEFAULT': '#FF9F80', // 메인 살구색
+                'dark': '#E68A6D', // 더 어두운 살구색
+              }
+            }
+          }
+        }
+      }
+    </script>
+    
+    <!-- 3. CSS -->
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap');
+      
+      body {
+        font-family: 'Noto Sans KR', sans-serif;
+        word-break: keep-all;
+      }
+      
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      
+      .step-card {
+        animation: fadeIn 0.6s ease-out forwards;
+      }
+      
+      .token {
+        background-color: theme('colors.brand.light');
+        border: 1px solid theme('colors.brand.DEFAULT');
+        padding: 4px 10px;
+        border-radius: 8px;
+        margin: 4px;
+        display: inline-block;
+        font-weight: 500;
+        transition: all 0.2s ease-in-out;
+      }
+      .token:hover {
+        transform: scale(1.05);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+      }
+
+      .attention-matrix {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 0.875rem;
+      }
+      .attention-matrix th,
+      .attention-matrix td {
+          border: 1px solid #e5e7eb;
+          padding: 6px 10px;
+          text-align: center;
+          min-width: 60px;
+      }
+      .attention-matrix th {
+          background-color: #f9fafb;
+          font-weight: 600;
+      }
+      .attention-matrix thead th:first-child {
+          background-color: white;
+          border: none;
+      }
+      .attention-matrix tbody th {
+          text-align: right;
+          padding-right: 10px;
+      }
+
+      .summary-diagram-item {
+          transition: opacity 0.6s ease-in-out;
+      }
+
+      /* 슬라이더 스타일 */
+      input[type=range] {
+        -webkit-appearance: none; 
+        background: transparent; 
+      }
+      input[type=range]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        height: 20px;
+        width: 20px;
+        border-radius: 50%;
+        background: #E68A6D;
+        cursor: pointer;
+        margin-top: -8px; 
+        box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      }
+      input[type=range]::-webkit-slider-runnable-track {
+        width: 100%;
+        height: 4px;
+        cursor: pointer;
+        background: #FF9F80;
+        border-radius: 2px;
+      }
+
+      input[type="radio"]:focus {
+        box-shadow: 0 0 0 3px theme('colors.brand.light');
+      }
+      input[type="radio"]:checked {
+        background-color: theme('colors.brand.DEFAULT');
+        border-color: theme('colors.brand.DEFAULT');
+      }
+    </style>
+</head>
+
+<body class="bg-gray-100 leading-relaxed text-gray-800">
+
+  <div class="max-w-5xl mx-auto p-5 md:p-10 min-h-screen">
+
+    <!-- ## 1. 헤더 영역 ## -->
+    <header class="text-center mb-12 mt-8">
+      <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-3">
+        🤖 인공지능은 어떻게 우리의 말을 알아들을까요?
+      </h1>
+      <p class="text-lg text-gray-600">
+        Gemini와 함께하는 Vibe Coding
+      </p>
+    </header>
+
+    <!-- ## 2. 시뮬레이터 영역 ## -->
+    <section id="simulator" class="bg-white p-6 md:p-8 rounded-xl shadow-lg">
+      <h2 class="text-2xl font-bold text-brand-dark mb-5">✨ 인공지능 언어 이해 시뮬레이터</h2>
+      <p class="text-gray-700 mb-6">
+        인공지능이 문장을 어떻게 이해하는지, 체험할 문장을 입력하고
+        <span class="font-bold">단계를 클릭하며</span> 따라가 봅니다.
+      </p>
+
+      <!-- 체험할 문장 -->
+      <div class="mb-6">
+        <label for="simInput" class="block text-sm font-medium text-gray-700 mb-2">체험할 문장:</label>
+        <input 
+          type="text" 
+          id="simInput" 
+          class="w-full p-4 border border-gray-200 rounded-lg bg-white text-lg text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-light focus:border-brand-dark transition-colors"
+          placeholder="오늘 날씨가 참 좋다"
+        >
+        <p class="text-xs text-gray-500 mt-2 ml-1">예시 문장을 사용하려면 탭(Tab) 키를 누르세요.</p>
+      </div>
+
+      <!-- 시뮬레이션 시작 버튼 -->
+      <div class="text-center mb-6">
+        <button id="startButton" class="bg-brand hover:bg-brand-dark text-white font-bold py-3 px-8 rounded-lg text-lg transition-all duration-300 transform hover:scale-105 shadow-md">
+          시뮬레이션 시작하기
+        </button>
+      </div>
+
+      <!-- 시뮬레이션 단계 컨테이너 -->
+      <div id="simStepsContainer" class="space-y-6"></div>
+    </section>
+
+    <!-- ## 3. 퀴즈 영역 ## -->
+    <section id="quiz-container" class="hidden bg-white p-6 md:p-8 rounded-xl shadow-lg mt-12">
+      <h2 class="text-2xl font-bold text-brand-dark mb-6">📚 배운 내용 확인하기</h2>
+      <form id="quizForm" class="space-y-8">
+        <!-- 퀴즈 1 -->
+        <div>
+          <p class="font-semibold text-lg text-gray-800 mb-3">1. AI가 문장을 이해하는 가장 <span class="text-brand-dark">첫 번째</span> 단계는 무엇인가요?</p>
+          <div class="space-y-2">
+            <div><input type="radio" name="q1" id="q1a" value="a" class="mr-2 text-brand"><label for="q1a">숫자로 바꾸기</label></div>
+            <div><input type="radio" name="q1" id="q1b" value="b" class="mr-2 text-brand"><label for="q1b">말을 의미있는 조각(토큰)으로 쪼개기</label></div>
+            <div><input type="radio" name="q1" id="q1c" value="c" class="mr-2 text-brand"><label for="q1c">새로운 문장 만들기</label></div>
+          </div>
+        </div>
+        <!-- 퀴즈 2 -->
+        <div>
+          <p class="font-semibold text-lg text-gray-800 mb-3">2. 단어를 '숫자'로 바꾸어 컴퓨터가 이해할 수 있는 특별한 좌표값으로 만드는 과정은?</p>
+          <div class="space-y-2">
+            <div><input type="radio" name="q2" id="q2a" value="a" class="mr-2 text-brand"><label for="q2a">임베딩 (Embedding)</label></div>
+            <div><input type="radio" name="q2" id="q2b" value="b" class="mr-2 text-brand"><label for="q2b">토큰화 (Tokenization)</label></div>
+            <div><input type="radio" name="q2" id="q2c" value="c" class="mr-2 text-brand"><label for="q2c">컴파일 (Compile)</label></div>
+          </div>
+        </div>
+        <!-- 퀴즈 3 -->
+        <div>
+          <p class="font-semibold text-lg text-gray-800 mb-3">3. 문장 속 단어들이 서로 '얼마나 중요한지' 점수를 매기는 메커니즘은?</p>
+          <div class="space-y-2">
+            <div><input type="radio" name="q3" id="q3a" value="a" class="mr-2 text-brand"><label for="q3a">문맥 파악</label></div>
+            <div><input type="radio" name="q3" id="q3b" value="b" class="mr-2 text-brand"><label for="q3b">어텐션 (Attention)</label></div>
+            <div><input type="radio" name="q3" id="q3c" value="c" class="mr-2 text-brand"><label for="q3c">결과 생성</label></div>
+          </div>
+        </div>
+        
+        <div class="text-center pt-4">
+          <button type="submit" class="bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-8 rounded-lg text-lg transition-colors">퀴즈 결과 확인</button>
+        </div>
+      </form>
+      <div id="quizResult" class="mt-8 text-center text-xl font-bold"></div>
+    </section>
+
+    <!-- ## 4. 푸터 영역 ## -->
+    <footer class="text-center text-gray-500 text-sm mt-12 mb-8">
+      © made by joomini
+    </footer>
+
+  </div>
+
+
+  <!-- ## 5. JavaScript ## -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+      const startButton = document.getElementById('startButton');
+      const simStepsContainer = document.getElementById('simStepsContainer');
+      const quizContainer = document.getElementById('quiz-container');
+      const quizForm = document.getElementById('quizForm');
+      const quizResult = document.getElementById('quizResult');
+      
+      const simInput = document.getElementById('simInput');
+      const placeholderText = "오늘 날씨가 참 좋다";
+
+      // 탭 키 기능
+      simInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab' && simInput.value.trim() === '') {
+          e.preventDefault();
+          simInput.value = placeholderText;
+        }
+      });
+
+      let currentStep = 0;
+
+      // [NEW] 좌표 매핑용 고정 데이터 대폭 확장 및 어간(Stem) 추가
+      const fixedEmbeddings = {
+        // [긍정/기쁨/만족] (우상단 영역: x > 65, y < 35)
+        '좋': { x: 80, y: 20 }, '최고': { x: 85, y: 15 }, '기쁘': { x: 75, y: 25 }, '기뻐': { x: 75, y: 25 },
+        '행복': { x: 82, y: 22 }, '즐겁': { x: 78, y: 18 }, '즐거': { x: 78, y: 18 },
+        '훌륭': { x: 88, y: 12 }, '사랑': { x: 80, y: 25 }, '희망': { x: 70, y: 20 },
+        '맛있다': { x: 72, y: 28 }, '맛있는': { x: 74, y: 26 }, '멋지': { x: 83, y: 17 }, '멋져': { x: 83, y: 17 },
+        '감동': { x: 76, y: 24 }, '평화': { x: 68, y: 18 }, '감사': { x: 78, y: 26 },
+        '고마': { x: 77, y: 27 }, '축하': { x: 82, y: 18 }, '대박': { x: 85, y: 25 },
+        '짱': { x: 87, y: 22 }, '굿': { x: 80, y: 20 }, '만족': { x: 74, y: 22 },
+        '신나': { x: 79, y: 19 }, '아름': { x: 81, y: 16 }, '이쁘': { x: 80, y: 19 }, '예쁘': { x: 80, y: 19 },
+        
+        // [부정/슬픔/고통] (좌하단 영역: x < 35, y > 65)
+        '싫': { x: 20, y: 80 }, '슬프': { x: 15, y: 85 }, '슬퍼': { x: 15, y: 85 },
+        '나쁘': { x: 25, y: 75 }, '나빠': { x: 25, y: 75 }, '우울': { x: 18, y: 82 },
+        '화': { x: 22, y: 78 }, '짜증': { x: 20, y: 75 }, '절망': { x: 15, y: 80 },
+        '맛없': { x: 28, y: 72 }, '고통': { x: 12, y: 88 }, '불안': { x: 24, y: 80 },
+        '망': { x: 18, y: 85 }, '끔찍': { x: 14, y: 82 }, '실망': { x: 22, y: 72 },
+        '최악': { x: 10, y: 90 }, '겁나': { x: 28, y: 78 }, '무서': { x: 26, y: 82 },
+        '아파': { x: 20, y: 85 }, '아프': { x: 20, y: 85 }, '힘들': { x: 25, y: 80 },
+        '엉망': { x: 19, y: 79 }, '노잼': { x: 30, y: 75 }, 
+
+        // [동물] (좌상단 영역: x < 35, y < 35)
+        '고양이': { x: 20, y: 30 }, '강아지': { x: 25, y: 25 }, '동물': { x: 22, y: 28 },
+        '사자': { x: 15, y: 35 }, '호랑이': { x: 18, y: 32 }, '곰': { x: 22, y: 32 },
+
+        // [음식] (중앙 하단 영역: 40 < x < 60, y > 60)
+        '음식': { x: 50, y: 70 }, '피자': { x: 55, y: 75 }, '치킨': { x: 45, y: 75 },
+        '밥': { x: 48, y: 72 }, '빵': { x: 52, y: 68 }, '사과': { x: 58, y: 72 },
+        '라면': { x: 46, y: 76 }, '떡볶이': { x: 54, y: 74 }, '김밥': { x: 50, y: 74 },
+        '물': { x: 48, y: 68 }, '커피': { x: 52, y: 70 }, '배고': { x: 45, y: 78 },
+
+        // [학교/공부/기술] (중앙 상단 영역: 40 < x < 60, y < 40)
+        '학교': { x: 50, y: 25 }, '공부': { x: 45, y: 28 }, '숙제': { x: 55, y: 22 },
+        '선생님': { x: 48, y: 20 }, '컴퓨터': { x: 52, y: 26 }, '핸드폰': { x: 54, y: 30 },
+        'AI': { x: 50, y: 15 }, '인공지능': { x: 50, y: 15 },
+
+        // [날씨/자연/일상] (정중앙 영역: 40 < x < 60, 40 < y < 60)
+        '날씨': { x: 50, y: 50 }, '하늘': { x: 55, y: 45 }, '바람': { x: 45, y: 55 },
+        '오늘': { x: 50, y: 55 }, '내일': { x: 55, y: 50 }, '지금': { x: 52, y: 52 }
+      };
+
+      // 좌표 매핑 함수 (Stemming 적용)
+      function getCoordinate(token) {
+        // 1. 100% 일치하는 경우
+        if (fixedEmbeddings[token]) {
+            const base = fixedEmbeddings[token];
+            return randomize(base);
+        }
+
+        // 2. 어간(Stem) 매칭 시도 (startswith)
+        // 예: '맛있어서' -> '맛있'으로 시작하는지 확인
+        const keys = Object.keys(fixedEmbeddings);
+        for (const key of keys) {
+            // 키의 길이가 2자 이상인 경우에만 매칭 (오탐 방지)
+            if (key.length >= 1 && token.startsWith(key)) {
+                 const base = fixedEmbeddings[key];
+                 return randomize(base);
+            }
+        }
+        
+        // 3. 매칭 안되면 해시 기반이지만, 너무 극단적인 위치는 피하도록 중앙으로 보정
+        let hash = 0;
+        for (let i = 0; i < token.length; i++) hash = token.charCodeAt(i) + ((hash << 5) - hash);
+        // 25~75 범위로 제한하여 극단적인 부정/긍정 영역 침범 최소화 (안전지대)
+        return {
+          x: (Math.abs(Math.sin(hash)) * 50 + 25).toFixed(2), 
+          y: (Math.abs(Math.cos(hash)) * 50 + 25).toFixed(2)
+        };
+      }
+
+      function randomize(base) {
+          return {
+            x: Math.min(95, Math.max(5, base.x + (Math.random() * 6 - 3))),
+            y: Math.min(95, Math.max(5, base.y + (Math.random() * 6 - 3)))
+          };
+      }
+
+      function getSimulatedScore(token1, token2, i, j) {
+          if (i === j) return 1.0;
+          let score = Math.abs(Math.sin(i * 10 + j * 3) * 1);
+          if ( (token1.endsWith('가') || token1.endsWith('를')) && (token2.endsWith('다') || token2.endsWith('요')) ) {
+              score = Math.min(1.0, score + 0.3);
+          }
+          if ( (token2.endsWith('가') || token2.endsWith('를')) && (token1.endsWith('다') || token1.endsWith('요')) ) {
+              score = Math.min(1.0, score + 0.3);
+          }
+          return parseFloat(score.toFixed(2));
+      }
+
+      // [NEW] 가중치 기반 랜덤 선택 함수
+      function weightedRandom(items) {
+          const totalProb = items.reduce((sum, item) => sum + item.prob, 0);
+          let randomNum = Math.random() * totalProb;
+          for (const item of items) {
+              if (randomNum < item.prob) return item;
+              randomNum -= item.prob;
+          }
+          return items[0];
+      }
+
+      startButton.addEventListener('click', () => {
+        const userText = simInput.value.trim();
+        const cleanedText = userText.replace(/[!?,.]/g, '');
+        const tokens = cleanedText.split(/\s+/).filter(Boolean);
+
+        if (tokens.length === 0) {
+            simInput.classList.add('border-red-500');
+            setTimeout(() => simInput.classList.remove('border-red-500'), 1500);
+            return;
+        }
+
+        startButton.textContent = '시뮬레이션 다시 시작하기';
+        simStepsContainer.innerHTML = '';
+        currentStep = 0;
+        quizContainer.classList.add('hidden');
+        quizResult.textContent = '';
+
+        // --- Step Data Generation ---
+
+        // Step 1: Tokenization
+        const step1TokensHTML = tokens.map(t => `<span class="token">${t}</span>`).join(' ');
+
+        // Step 2: Vocabulary ID
+        const step2VocabData = tokens.map(t => {
+            let hash = 0;
+            for (let i = 0; i < t.length; i++) hash = t.charCodeAt(i) + ((hash << 5) - hash);
+            return { token: t, id: (Math.abs(hash) % 999) + 1 };
+        });
+        const step2VocabHTML = step2VocabData.map(d => `<p><span class="token">${d.token}</span> &nbsp; ➔ &nbsp; <span class="text-purple-600 font-mono">${d.id}</span></p>`).join('');
+
+        // Step 3: Embedding
+        const step3EmbeddingData = tokens.map(t => {
+            const coord = getCoordinate(t);
+            return { token: t, x: coord.x, y: coord.y };
+        });
+        const svgPoints = step3EmbeddingData.map(d => `
+            <circle cx="${d.x}" cy="${d.y}" r="1.5" fill="#E68A6D"></circle>
+            <text x="${parseFloat(d.x) + 2}" y="${parseFloat(d.y) + 1}" font-size="3.5" fill="#333" font-weight="bold">${d.token}</text>
+        `).join('');
+        const step3EmbeddingHTML = `
+            <div class="w-full bg-gray-50 border border-gray-200 rounded-lg p-4 overflow-hidden relative">
+              <p class="text-xs text-gray-500 mb-2 text-right">* 긍정(우상단), 부정(좌하단) 등 의미 영역이 구분되어 있습니다.</p>
+              <svg viewBox="0 0 100 100" class="w-full h-auto" style="max-height: 350px;">
+                <line x1="0" y1="50" x2="100" y2="50" stroke="#e0e0e0" stroke-width="0.5"></line>
+                <line x1="50" y1="0" x2="50" y2="100" stroke="#e0e0e0" stroke-width="0.5"></line>
+                <text x="85" y="10" font-size="3" fill="#aaa">긍정/기쁨</text>
+                <text x="5" y="90" font-size="3" fill="#aaa">부정/슬픔</text>
+                
+                <!-- Reference Points -->
+                <circle cx="85" cy="15" r="1" fill="#ddd"></circle><text x="87" y="16" font-size="2.5" fill="#bbb">최고다</text>
+                <circle cx="15" cy="85" r="1" fill="#ddd"></circle><text x="17" y="86" font-size="2.5" fill="#bbb">슬프다</text>
+
+                ${svgPoints}
+              </svg>
+            </div>
+        `;
+
+        // Step 4: Attention (MODIFIED with Educational Example)
+        const step4RadioButtonsHTML = tokens.map((t, i) => `
+            <div class="inline-block m-1">
+                <input type="radio" name="attentionToken" id="attn_${i}" value="${i}" data-token="${t}" class="attn-radio sr-only peer">
+                <label for="attn_${i}" class="token cursor-pointer peer-checked:bg-brand-dark peer-checked:text-white peer-checked:border-brand-dark transition-all">${t}</label>
+            </div>
+        `).join('');
+        
+        // [NEW] 상단 안내 섹션 HTML 구성
+        const step4IntroHTML = `
+            <div class="mb-8 p-5 bg-purple-50 rounded-xl border border-purple-100 shadow-sm">
+                <h4 class="font-bold text-lg text-brand-dark mb-3 flex items-center">
+                    <span class="text-2xl mr-2">💡</span> 어텐션이 왜 필요할까요?
+                </h4>
+                <p class="text-sm text-gray-700 mb-6 leading-relaxed">
+                    임베딩 공간에서 <strong>'기쁘다'</strong>와 <strong>'걱정돼'</strong>는 서로 반대되는 감정이라 멀리 떨어져 있습니다.
+                    하지만 <strong>"나는 기쁘지만 걱정돼"</strong>라는 문장에서는 두 단어가 '반대 감정'이라는 문맥으로 아주 강하게 연결되어 있죠.
+                    <br><span class="text-purple-600 font-bold">좌표상 거리는 멀어도, 어텐션 점수(문맥적 중요도)는 높을 수 있습니다!</span>
+                </p>
+                
+                <div class="flex flex-col md:flex-row items-center justify-around gap-6 bg-white p-4 rounded-lg">
+                    <!-- 미니 좌표계 -->
+                    <div class="text-center w-full md:w-1/2">
+                        <p class="text-xs font-bold text-gray-500 mb-2">1. 임베딩 공간 (의미상 거리)</p>
+                        <div class="border rounded-lg bg-gray-50 relative h-32 w-full max-w-[240px] mx-auto">
+                            <!-- 기쁘다 (우상단) -->
+                            <div class="absolute right-4 top-4 flex flex-col items-center">
+                                <div class="w-3 h-3 bg-brand rounded-full shadow"></div>
+                                <span class="text-xs font-bold mt-1 text-gray-700">기쁘다</span>
+                            </div>
+                            <!-- 걱정돼 (좌하단) -->
+                            <div class="absolute left-4 bottom-4 flex flex-col items-center">
+                                <div class="w-3 h-3 bg-gray-400 rounded-full shadow"></div>
+                                <span class="text-xs font-bold mt-1 text-gray-700">걱정돼</span>
+                            </div>
+                            <!-- 거리 표시 점선 -->
+                            <svg class="absolute inset-0 w-full h-full pointer-events-none">
+                                <line x1="85%" y1="20%" x2="15%" y2="80%" stroke="#ccc" stroke-width="2" stroke-dasharray="4" />
+                            </svg>
+                            <span class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white px-1 text-xs text-gray-400 border rounded">거리가 멂</span>
+                        </div>
+                    </div>
+
+                    <div class="hidden md:block text-2xl text-gray-300 font-bold">VS</div>
+
+                    <!-- 어텐션 관계 -->
+                    <div class="text-center w-full md:w-1/2">
+                        <p class="text-xs font-bold text-gray-500 mb-2">2. 어텐션 (문맥상 중요도)</p>
+                        <div class="flex flex-col items-center justify-center h-32 border rounded-lg bg-white w-full max-w-[240px] mx-auto p-4">
+                            <div class="text-lg mb-2 w-full flex justify-center items-center">
+                                <span class="bg-brand-light px-2 py-1 rounded text-brand-dark font-bold">기쁘다</span>
+                                <span class="text-brand-dark font-bold mx-2 text-xl">⟷</span>
+                                <span class="bg-gray-100 px-2 py-1 rounded text-gray-600 font-bold">걱정돼</span>
+                            </div>
+                            <div class="w-full bg-gray-100 rounded-full h-4 mb-2 overflow-hidden">
+                                <div class="bg-purple-500 h-4 rounded-full w-[95%]"></div>
+                            </div>
+                            <p class="text-purple-600 font-bold">점수: 0.95 (매우 높음!)</p>
+                            <p class="text-xs text-gray-500 mt-1">"문맥상 서로 중요한 관계"</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-gray-200 my-6"></div>
+        `;
+
+        const step4AttentionHTML = `
+            ${step4IntroHTML}
+            <div class="mb-4">
+                <p class="font-semibold mb-2">직접 입력한 문장에서 어텐션 점수를 확인해보세요:</p>
+                <div class="flex flex-wrap justify-center">${step4RadioButtonsHTML}</div>
+            </div>
+            <div class="score-display mt-4 p-4 bg-gray-50 rounded-lg min-h-[100px] border border-gray-200">
+                <p class="text-gray-500 text-center">단어를 선택하면 이 곳에 해당 단어의 가상 어텐션 점수가 표시됩니다.</p>
+            </div>
+            <div class="text-center mt-6">
+                <button class="show-matrix-btn bg-gray-700 hover:bg-gray-800 text-white font-bold py-2 px-4 rounded-lg text-sm transition-colors">문장 전체 어텐션 점수 보기</button>
+                <div class="matrix-container hidden mt-4 overflow-x-auto"></div>
+            </div>
+        `;
+
+        // Step 5: Context
+        const step5ContextHTML = `<p class="text-lg font-medium text-gray-800">"AI가 <strong>'${tokens.join("', '")}'</strong> (이)라는 단어들의<br>문맥상 관계를 파악합니다."</p>`;
+
+        // Step 6: Prediction Data Prep
+        const promptTokens = tokens.slice(0, -1);
+        const correctWord = tokens[tokens.length - 1] || "???";
+        const promptString = promptTokens.join(' ');
+        
+        const distractors = ['좋아한다', '예쁘다', '싫어한다', '무서워한다', '먹는다', '날아간다', '춤춘다'];
+        let baseCandidates = [{ word: correctWord, baseScore: 10 }]; // High score
+        let added = 0;
+        for (const d of distractors) {
+            if (d !== correctWord && added < 4) {
+                baseCandidates.push({ word: d, baseScore: 2 - (added * 0.5) }); 
+                added++;
+            }
+        }
+
+        // Step 7: Summary HTML
+        const step7SummaryHTML = `
+            <p class="text-gray-700 mb-6">지금까지 인공지능이 문장을 이해하고 생성하는 전체 과정을 살펴봤습니다.</p>
+            <div class="p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-3">
+                <div class="flex flex-col md:flex-row items-center justify-between space-y-2 md:space-y-0 md:space-x-2 text-center text-sm font-medium">
+                    <div id="summary-0" class="summary-diagram-item p-3 bg-white rounded-lg shadow-sm"><strong>문장</strong><br>(${userText.substring(0, 8)}..)</div>
+                    <span id="summary-arrow-1" class="summary-diagram-item text-brand-dark font-bold text-xl opacity-0">→</span>
+                    <div id="summary-1" class="summary-diagram-item p-3 bg-white rounded-lg shadow-sm opacity-0"><strong>토큰화</strong><br>(${tokens.length}개 조각)</div>
+                    <span id="summary-arrow-2" class="summary-diagram-item text-brand-dark font-bold text-xl opacity-0">→</span>
+                    <div id="summary-2" class="summary-diagram-item p-3 bg-white rounded-lg shadow-sm opacity-0"><strong>ID 매칭</strong><br>([${step2VocabData[0]?.id || ''}..])</div>
+                </div>
+                <div class="flex flex-col md:flex-row items-center justify-between space-y-2 md:space-y-0 md:space-x-2 text-center text-sm font-medium">
+                    <div id="summary-3" class="summary-diagram-item p-3 bg-white rounded-lg shadow-sm opacity-0"><strong>임베딩</strong><br>(좌표 생성)</div>
+                    <span id="summary-arrow-4" class="summary-diagram-item text-brand-dark font-bold text-xl opacity-0">→</span>
+                    <div id="summary-4" class="summary-diagram-item p-3 bg-white rounded-lg shadow-sm opacity-0"><strong>어텐션</strong><br>(중요도 계산)</div>
+                    <span id="summary-arrow-5" class="summary-diagram-item text-brand-dark font-bold text-xl opacity-0">→</span>
+                    <div id="summary-5" class="summary-diagram-item p-3 bg-green-100 rounded-lg shadow-sm opacity-0"><strong>단어 예측</strong><br>(문장 완성)</div>
+                </div>
+            </div>
+            <div class="text-center mt-6">
+                <button id="summary-next-btn" class="bg-gray-700 hover:bg-gray-800 text-white font-bold py-2 px-4 rounded-lg text-sm transition-colors">다음 과정 보기 ↓</button>
+            </div>
+        `;
+
+        // Step 8: Glossary
+        const step8GlossaryHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="p-4 bg-orange-50 rounded-lg border border-orange-100">
+                    <h4 class="font-bold text-brand-dark mb-2">토큰화 (Tokenization)</h4>
+                    <p class="text-sm text-gray-700">문장을 AI가 처리하기 쉬운 가장 작은 단위(토큰)로 쪼개는 과정입니다.</p>
+                </div>
+                <div class="p-4 bg-orange-50 rounded-lg border border-orange-100">
+                    <h4 class="font-bold text-brand-dark mb-2">임베딩 (Embedding)</h4>
+                    <p class="text-sm text-gray-700">단어를 숫자로 변환하여 의미 공간(좌표)에 배치하는 것입니다. 비슷한 의미는 가깝게 위치합니다.</p>
+                </div>
+                <div class="p-4 bg-orange-50 rounded-lg border border-orange-100">
+                    <h4 class="font-bold text-brand-dark mb-2">어텐션 (Attention)</h4>
+                    <p class="text-sm text-gray-700">문맥을 이해하기 위해 어떤 단어에 더 집중해야 하는지 중요도 점수를 매기는 기술입니다.</p>
+                </div>
+                <div class="p-4 bg-orange-50 rounded-lg border border-orange-100">
+                    <h4 class="font-bold text-brand-dark mb-2">Temperature (창의성)</h4>
+                    <p class="text-sm text-gray-700">다음 단어를 선택할 때 얼마나 모험을 할지 결정합니다. 높을수록 엉뚱하고 창의적인 답변이 나옵니다.</p>
+                </div>
+            </div>
+        `;
+
+        const dynamicSimulationSteps = [
+          {
+            title: '1단계: 토큰화 (Tokenization)',
+            description: '인공지능은 먼저 문장을 의미있는 조각으로 쪼갭니다. 쉼표(,)나 마침표(.) 같은 특수기호는 제외합니다.',
+            content: `<div class="flex flex-wrap justify-center p-4 bg-gray-50 rounded-lg border border-gray-200">${step1TokensHTML}</div>`
+          },
+          {
+            title: '2단계: 단어 사전 매칭 (Vocabulary Matching)',
+            description: '쪼개진 \'토큰\'들을 거대한 단어 사전에서 찾아 고유한 \'숫자 ID\'로 바꿔줍니다.',
+            content: `<div class="text-sm space-y-2 p-4 bg-gray-50 rounded-lg border border-gray-200">${step2VocabHTML}</div>`
+          },
+          {
+            title: '3단계: 임베딩 (Embedding)',
+            description: '각 단어를 \'의미의 지도\' 위에 점으로 찍습니다. 비슷한 의미(긍정/부정)의 단어들은 서로 가까운 곳에 모이게 됩니다.',
+            content: step3EmbeddingHTML
+          },
+          {
+            title: '4단계: 어텐션 (Attention)',
+            description: '문장 속의 다른 단어들을 살펴보며 \'너는 나에게 얼마나 중요해?\'라고 중요도 점수를 매깁니다.',
+            content: step4AttentionHTML
+          },
+          {
+            title: '5단계: 문맥 파악 (Contextualization)',
+            description: '좌표들과 어텐션 점수를 종합하여 단어들 사이의 최종적인 관계와 문맥을 파악합니다.',
+            content: `<div class="text-center p-5 bg-gray-50 rounded-lg border border-gray-200">${step5ContextHTML}</div>`
+          },
+          {
+            title: '6단계: 단어 예측 (Word Prediction)',
+            description: '문맥을 바탕으로 다음에 올 단어의 확률을 계산합니다. <br><strong>Temperature(창의성)</strong> 슬라이더를 조절해 확률이 낮은 엉뚱한 단어가 선택될 가능성을 높여보세요!',
+            content: '' 
+          },
+          {
+            title: '7단계: 최종 정리',
+            description: '하나의 문장을 이해하고 생성하기 위해 거치는 전체 과정을 순서대로 확인해보세요.',
+            content: step7SummaryHTML
+          },
+          {
+            title: '8단계: 핵심 용어 정리',
+            description: '오늘 체험한 인공지능의 핵심 기술 용어들을 다시 한번 정리해봅시다.',
+            content: step8GlossaryHTML
+          }
+        ];
+        
+        showStep(currentStep, dynamicSimulationSteps, baseCandidates, promptString, correctWord);
+      });
+
+      function showStep(stepIndex, stepsData, baseCandidates, promptString, correctWord) {
+        if (stepIndex >= stepsData.length) {
+          quizContainer.classList.remove('hidden');
+          quizContainer.classList.add('step-card');
+          quizContainer.scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+
+        const step = stepsData[stepIndex];
+        const stepDiv = document.createElement('div');
+        stepDiv.className = 'step-card bg-white p-6 rounded-lg border border-gray-200 shadow-inner';
+        
+        let contentHTML = step.content;
+
+        // Step 6: Prediction with Temperature Logic
+        if (stepIndex === 5) {
+             contentHTML = `
+                <div class="mb-5 p-4 bg-gray-50 rounded-lg border border-gray-200 text-center">
+                    <p class="font-mono text-lg">"${promptString} <span class="text-purple-600 font-bold bg-purple-100 px-2 py-1 rounded">?</span>"</p>
+                </div>
+                
+                <div class="flex items-center justify-between mb-4 bg-orange-50 p-3 rounded-lg border border-orange-100">
+                    <label for="temp-slider" class="font-bold text-gray-700 text-sm">Temperature (창의성): <span id="temp-display" class="text-brand-dark">1.0</span></label>
+                    <input type="range" id="temp-slider" min="0.1" max="50.0" step="0.5" value="1.0" class="w-1/2">
+                </div>
+
+                <p class="font-semibold text-gray-800 mb-3">다음 단어 확률 분포 (확률 기반 추첨):</p>
+                <div id="prediction-bars" class="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-2">
+                    <!-- Bars injected by JS -->
+                </div>
+
+                <div id="prediction-result" class="text-center p-6 bg-green-50 border border-green-200 rounded-lg transition-all">
+                    <!-- Result injected by JS -->
+                </div>
+            `;
+        }
+
+        stepDiv.innerHTML = `
+          <h3 class="text-xl font-semibold text-brand-dark mb-3">${step.title}</h3>
+          <p class="text-gray-700 mb-4">${step.description}</p>
+          <div class="mb-5">${contentHTML}</div>
+          <div class="text-right">
+            <button class="nextStepButton bg-brand hover:bg-brand-dark text-white font-bold py-2 px-5 rounded-lg transition-colors">
+              ${stepIndex === stepsData.length - 1 ? '퀴즈 풀러 가기 🎓' : '다음 단계 보기 →'}
+            </button>
+          </div>
+        `;
+
+        simStepsContainer.appendChild(stepDiv);
+        stepDiv.scrollIntoView({ behavior: 'smooth', block: 'end' });
+
+        const nextButton = stepDiv.querySelector('.nextStepButton');
+        nextButton.addEventListener('click', () => {
+          nextButton.disabled = true;
+          nextButton.classList.add('opacity-50');
+          currentStep++;
+          showStep(currentStep, stepsData, baseCandidates, promptString, correctWord);
+        });
+
+        // --- Step Specific Logic ---
+
+        // Step 4: Attention Logic
+        if (stepIndex === 3) {
+            const currentTokens = document.getElementById('simInput').value.trim().replace(/[!?,.]/g, '').split(/\s+/).filter(Boolean);
+            const radios = stepDiv.querySelectorAll('.attn-radio');
+            const display = stepDiv.querySelector('.score-display');
+            const matrixBtn = stepDiv.querySelector('.show-matrix-btn');
+            const matrixContainer = stepDiv.querySelector('.matrix-container');
+
+            radios.forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    const selectedIndex = parseInt(e.target.value);
+                    const selectedToken = e.target.dataset.token;
+                    let html = `<h4 class="font-semibold text-gray-800 mb-3">선택 단어: <span class="token">${selectedToken}</span></h4><div class="space-y-1">`;
+                    currentTokens.forEach((token, i) => {
+                        const score = getSimulatedScore(selectedToken, token, selectedIndex, i);
+                        html += `<p class="text-sm text-gray-700">${selectedToken} <span class="text-brand-dark font-bold">⟷</span> ${token} : <strong class="text-lg font-medium text-purple-600">${score.toFixed(2)}</strong></p>`;
+                    });
+                    html += `</div>`;
+                    display.innerHTML = html;
+                });
+            });
+
+            matrixBtn.addEventListener('click', () => {
+                let tableHTML = '<table class="attention-matrix"><thead><tr><th></th>';
+                currentTokens.forEach(t => tableHTML += `<th>${t}</th>`);
+                tableHTML += '</tr></thead><tbody>';
+                currentTokens.forEach((rowToken, i) => {
+                    tableHTML += `<tr><th>${rowToken}</th>`;
+                    currentTokens.forEach((colToken, j) => {
+                        const score = getSimulatedScore(rowToken, colToken, i, j);
+                        tableHTML += `<td style="background-color: rgba(255, 159, 128, ${score});">${score.toFixed(2)}</td>`;
+                    });
+                    tableHTML += '</tr>';
+                });
+                tableHTML += '</tbody></table>';
+                matrixContainer.innerHTML = tableHTML;
+                matrixContainer.classList.toggle('hidden');
+                matrixBtn.textContent = matrixContainer.classList.contains('hidden') ? '문장 전체 어텐션 점수 보기' : '어텐션 점수표 숨기기';
+            });
+        }
+
+        // Step 6: Prediction with Temperature Logic
+        if (stepIndex === 5) {
+            const slider = stepDiv.querySelector('#temp-slider');
+            const tempDisplay = stepDiv.querySelector('#temp-display');
+            const barsContainer = stepDiv.querySelector('#prediction-bars');
+            const resultContainer = stepDiv.querySelector('#prediction-result');
+
+            function renderPrediction(temperature) {
+                tempDisplay.textContent = temperature;
+
+                // Softmax
+                let expSum = 0;
+                const processedCandidates = baseCandidates.map(c => {
+                    const expVal = Math.exp(c.baseScore / temperature);
+                    expSum += expVal;
+                    return { ...c, expVal };
+                });
+
+                // Probabilities
+                processedCandidates.forEach(c => {
+                    c.prob = c.expVal / expSum;
+                });
+                
+                // Sort for display (bars), but picking is random
+                const sortedForDisplay = [...processedCandidates].sort((a, b) => b.prob - a.prob);
+
+                // Update Bars
+                barsContainer.innerHTML = sortedForDisplay.map(c => `
+                    <div class="flex items-center mb-2">
+                        <span class="w-24 text-right mr-2 font-medium truncate">${c.word}</span>
+                        <div class="flex-1 bg-gray-200 rounded-full h-6 relative overflow-hidden">
+                            <div class="bg-purple-500 h-6 rounded-full text-xs font-medium text-white text-right pr-2 leading-6 transition-all duration-300" style="width: ${Math.max(5, c.prob * 100)}%">
+                                ${(c.prob * 100).toFixed(1)}%
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                // Weighted Random Selection
+                const winner = weightedRandom(processedCandidates);
+                const isWeird = winner.word !== correctWord;
+                
+                let resultHTML = `<p class="text-2xl font-bold ${isWeird ? 'text-orange-600' : 'text-green-700'}">${isWeird ? '어라? 엉뚱한 문장 완성! 🤪' : '문장 완성! ✅'}</p>`;
+                resultHTML += `<p class="text-gray-700 mt-2 text-lg">"<strong>${promptString} ${winner.word}</strong>"</p>`;
+                
+                if (isWeird) {
+                    resultHTML += `<p class="text-sm text-gray-500 mt-2">Temperature가 높아서 엉뚱한 단어가 선택되었습니다!<br>(확률이 낮아도 추첨에서 뽑힐 수 있습니다)</p>`;
+                }
+                resultContainer.innerHTML = resultHTML;
+            }
+
+            slider.addEventListener('input', (e) => renderPrediction(e.target.value));
+            renderPrediction(1.0); // Init
+        }
+
+        // Step 7: Summary Logic
+        if (stepIndex === 6) {
+            const summaryNextBtn = stepDiv.querySelector('#summary-next-btn');
+            const mainNextBtn = stepDiv.querySelector('.nextStepButton');
+            mainNextBtn.style.display = 'none';
+            
+            const summaryStepIDs = ['summary-arrow-1', 'summary-1', 'summary-arrow-2', 'summary-2', 'summary-3', 'summary-arrow-4', 'summary-4', 'summary-arrow-5', 'summary-5'];
+            let currentSummaryStep = 0;
+
+            summaryNextBtn.addEventListener('click', () => {
+                if (currentSummaryStep < summaryStepIDs.length) {
+                    const el = stepDiv.querySelector(`#${summaryStepIDs[currentSummaryStep]}`);
+                    if (el) el.classList.remove('opacity-0');
+                    currentSummaryStep++;
+                }
+                if (currentSummaryStep === summaryStepIDs.length) {
+                    summaryNextBtn.style.display = 'none';
+                    mainNextBtn.style.display = 'inline-block';
+                }
+            });
+        }
+      }
+
+      // Quiz Logic
+      quizForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const answers = {
+          q1: document.querySelector('input[name="q1"]:checked')?.value,
+          q2: document.querySelector('input[name="q2"]:checked')?.value,
+          q3: document.querySelector('input[name="q3"]:checked')?.value
+        };
+        const correctAnswers = { q1: 'b', q2: 'a', q3: 'b' };
+        let score = 0;
+        if (answers.q1 === correctAnswers.q1) score++;
+        if (answers.q2 === correctAnswers.q2) score++;
+        if (answers.q3 === correctAnswers.q3) score++;
+
+        quizResult.className = `mt-8 text-center text-xl font-bold ${score === 3 ? 'text-green-600' : 'text-red-600'}`;
+        quizResult.textContent = score === 3 ? `🎉 3개 중 3개 정답! 완벽합니다!` : `😥 3개 중 ${score}개 정답입니다. 다시 도전해보세요!`;
+      });
+
+    });
+  </script>
+</body>
+</html>
